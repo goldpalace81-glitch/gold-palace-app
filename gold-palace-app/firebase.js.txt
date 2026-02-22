@@ -1,0 +1,19 @@
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+  import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB5fe5EjMHvdVFZ6JZF0-8DFXnSFJrTqw8",
+    authDomain: "gold-palace-851bf.firebaseapp.com",
+    projectId: "gold-palace-851bf",
+    storageBucket: "gold-palace-851bf.firebasestorage.app",
+    messagingSenderId: "735375799151",
+    appId: "1:735375799151:web:d9665b98a3a01c268a2e9a",
+    measurementId: "G-X2WD7HLLDW"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  window.firebaseAuth = getAuth(app);
+  window.db = getFirestore(app);
+</script>

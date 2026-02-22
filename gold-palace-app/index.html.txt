@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قصر الذهب - تسجيل الدخول</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Tajawal',sans-serif;background:#050506;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{background:#0d0d0f;border-radius:20px;border:1px solid #c9a84c33;max-width:380px;width:100%;padding:26px 22px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.logo{display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.logo span{font-size:1.6rem;color:#c9a84c;font-weight:800;margin-inline:6px}
+h2{text-align:center;color:#c9a84c;font-size:1.25rem;margin-bottom:6px}
+p.sub{text-align:center;color:#777;font-size:.85rem;margin-bottom:18px}
+.field{margin-bottom:14px}
+label{display:block;color:#c9a84c;font-size:.8rem;margin-bottom:6px}
+input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #333;background:#141418;color:#fff;font-family:'Tajawal',sans-serif;font-size:.95rem;direction:ltr;text-align:left}
+input:focus{outline:none;border-color:#c9a84c}
+.btn{width:100%;padding:13px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,#c9a84c,#a07830);color:#000;font-weight:800;font-size:.98rem;cursor:pointer;margin-top:4px}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.msg{margin-top:10px;font-size:.85rem;text-align:center;display:none}
+.msg.err{color:#ff7676}
+.msg.ok{color:#7bed9f}
+.small-hint{font-size:.78rem;color:#555;margin-top:4px}
+#recaptcha-container{margin-top:10px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <span>💎</span><span>قصر الذهب</span>
+  </div>
+  <h2>تسجيل دخول العامل</h2>
+  <p class="sub">أدخل رقم جوالك، سنرسل لك كود تحقق</p>
+
+  <div id="step-phone">
+    <div class="field">
+      <label>رقم الجوال (السعودية)</label>
+      <input id="phoneInput" type="tel" placeholder="05XXXXXXXX">
+      <div class="small-hint">حاليًا: 0547948486 (نايف)</div>
+    </div>
+    <div id="recaptcha-container"></div>
+    <button class="btn" id="sendBtn" onclick="sendOTP()">إرسال الكود</button>
+  </div>
+
+  <div id="step-otp" style="display:none">
+    <div class="field">
+      <label>أدخل كود التحقق</label>
+      <input id="otpInput" type="text" maxlength="6" placeholder="••••••">
+    </div>
+    <button class="btn" id="verifyBtn" onclick="verifyOTP()">تأكيد الدخول</button>
+  </div>
+
+  <div id="msg" class="msg"></div>
+</div>
+
+<script type="module" src="firebase.js"></script>
+<script type="module">
+import { RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+const auth = window.firebaseAuth;
+const db   = window.db;
+
+let confirmationResult = null;
+
+const msgEl   = document.getElementById('msg');
+const stepPhone = document.getElementById('step-phone');
+const stepOtp   = document.getElementById('step-otp');
+const sendBtn   = document.getElementById('sendBtn');
+const verifyBtn = document.getElementById('verifyBtn');
+
+function showMsg(text,type){
+  msgEl.textContent = text;
+  msgEl.className = 'msg '+type;
+  msgEl.style.display = 'block';
+}
+
+let recaptchaVerifier = new RecaptchaVerifier(auth,'recaptcha-container',{ size:'invisible' });
+
+window.sendOTP = async function () {
+  msgEl.style.display='none';
+  const raw = (document.getElementById('phoneInput').value || '').trim();
+  if(!/^05\d{8}$/.test(raw)){
+    showMsg('رجاءً أدخل رقم جوال صحيح يبدأ بـ 05','err');
+    return;
+  }
+  const phone = '+966' + raw.slice(1);
+  sendBtn.disabled = true;
+  sendBtn.textContent = '⏳ جاري الإرسال...';
+  try{
+    confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+    showMsg('تم إرسال الكود، افحص الرسائل.','ok');
+    stepPhone.style.display='none';
+    stepOtp.style.display='block';
+  }catch(e){
+    console.error(e);
+    showMsg('خطأ في إرسال الكود: '+(e.message||''),'err');
+    recaptchaVerifier.clear();
+    recaptchaVerifier = new RecaptchaVerifier(auth,'recaptcha-container',{size:'invisible'});
+  }finally{
+    sendBtn.disabled=false;
+    sendBtn.textContent='إرسال الكود';
+  }
+};
+
+window.verifyOTP = async function () {
+  msgEl.style.display='none';
+  const code = (document.getElementById('otpInput').value || '').trim();
+  if(code.length<6){
+    showMsg('أدخل كود مكوَّن من 6 أرقام','err');
+    return;
+  }
+  if(!confirmationResult){
+    showMsg('أعد إرسال الكود مرة أخرى','err');
+    return;
+  }
+  verifyBtn.disabled=true;
+  verifyBtn.textContent='⏳ جار التحقق...';
+  try{
+    const result = await confirmationResult.confirm(code);
+    const user = result.user;
+    const phone = user.phoneNumber;      // +96654...
+    const short = '0'+phone.slice(-9);   // 054xxxxxxx
+
+    const snap = await getDoc(doc(db,'workers', short));
+    if(!snap.exists()){
+      showMsg('هذا الرقم غير مسجل كعامل','err');
+      verifyBtn.disabled=false;
+      verifyBtn.textContent='تأكيد الدخول';
+      return;
+    }
+    const data = snap.data();
+    if(data.active === false){
+      showMsg('الحساب غير مفعّل، تواصل مع المشرف','err');
+      verifyBtn.disabled=false;
+      verifyBtn.textContent='تأكيد الدخول';
+      return;
+    }
+    localStorage.setItem('workerPhone', short);
+    localStorage.setItem('workerName', data.name || '');
+    // لاحقاً نوجّه إلى worker.html
+    showMsg('تم تسجيل الدخول بنجاح (الخطوة القادمة صفحة العامل)','ok');
+  }catch(e){
+    console.error(e);
+    showMsg('الكود غير صحيح، حاول مرة أخرى','err');
+    verifyBtn.disabled=false;
+    verifyBtn.textContent='تأكيد الدخول';
+  }
+};
+</script>
+</body>
+</html>
